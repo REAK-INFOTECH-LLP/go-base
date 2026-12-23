@@ -82,10 +82,10 @@ func (m *MailClient) send(email *mail, ctx echo.Context) error {
 	}
 
 	// TODO: Finish based on your mail sender of choice or stop logging below!
+	// Avoid logging the body because it can contain secrets, such as password reset links.
 	log.Ctx(ctx).Info("sending email",
 		"to", email.to,
 		"subject", email.subject,
-		"body", email.body,
 	)
 	return nil
 }

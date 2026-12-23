@@ -1,6 +1,8 @@
 package services
 
 import (
+	"unicode/utf8"
+
 	"github.com/go-playground/validator/v10"
 )
 
@@ -12,8 +14,19 @@ type Validator struct {
 
 // NewValidator creats a new Validator
 func NewValidator() *Validator {
+	v := validator.New()
+
+	// The maximum applies to bytes, rather than characters, because that is the limit of bcrypt.
+	err := v.RegisterValidation("password", func(fl validator.FieldLevel) bool {
+		pw := fl.Field().String()
+		return utf8.RuneCountInString(pw) >= 8 && len(pw) <= 72
+	})
+	if err != nil {
+		panic(err)
+	}
+
 	return &Validator{
-		validator: validator.New(),
+		validator: v,
 	}
 }
 

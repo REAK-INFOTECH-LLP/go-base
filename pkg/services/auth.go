@@ -1,7 +1,9 @@
 package services
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -28,6 +30,9 @@ const (
 
 	// authSessionKeyAuthenticated stores the key used to store the authentication status in the session
 	authSessionKeyAuthenticated = "authenticated"
+
+	// authSessionKeyFingerprint stores the key used to store the password fingerprint in the session
+	authSessionKeyFingerprint = "fingerprint"
 )
 
 // NotAuthenticatedError is an error returned when a user is not authenticated
@@ -62,12 +67,17 @@ func NewAuthClient(cfg *config.Config, orm *ent.Client) *AuthClient {
 
 // Login logs in a user of a given ID
 func (c *AuthClient) Login(ctx echo.Context, userID int) error {
+	u, err := c.orm.User.Get(ctx.Request().Context(), userID)
+	if err != nil {
+		return err
+	}
 	sess, err := session.Get(ctx, authSessionName)
 	if err != nil {
 		return err
 	}
 	sess.Values[authSessionKeyUserID] = userID
 	sess.Values[authSessionKeyAuthenticated] = true
+	sess.Values[authSessionKeyFingerprint] = c.passwordFingerprint(u)
 	return sess.Save(ctx.Request(), ctx.Response())
 }
 
@@ -81,7 +91,18 @@ func (c *AuthClient) Logout(ctx echo.Context) error {
 	return sess.Save(ctx.Request(), ctx.Response())
 }
 
-// GetAuthenticatedUserID returns the authenticated user's ID, if the user is logged in
+// passwordFingerprint returns a value derived from the user's current password hash which is stored in the session, so
+// that all of a user's sessions become invalid when the password changes. It is keyed because session data is signed,
+// but not encrypted, and is therefore readable by the client.
+func (c *AuthClient) passwordFingerprint(u *ent.User) string {
+	mac := hmac.New(sha256.New, []byte(c.config.App.EncryptionKey))
+	mac.Write([]byte("session:" + u.Password))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// GetAuthenticatedUserID returns the authenticated user's ID, if the user is logged in.
+// This only reads the session. Use GetAuthenticatedUser() to also verify that the user still exists and that the
+// password has not changed since logging in.
 func (c *AuthClient) GetAuthenticatedUserID(ctx echo.Context) (int, error) {
 	sess, err := session.Get(ctx, authSessionName)
 	if err != nil {
@@ -97,13 +118,28 @@ func (c *AuthClient) GetAuthenticatedUserID(ctx echo.Context) (int, error) {
 
 // GetAuthenticatedUser returns the authenticated user if the user is logged in
 func (c *AuthClient) GetAuthenticatedUser(ctx echo.Context) (*ent.User, error) {
-	if userID, err := c.GetAuthenticatedUserID(ctx); err == nil {
-		return c.orm.User.Query().
-			Where(user.ID(userID)).
-			Only(ctx.Request().Context())
+	userID, err := c.GetAuthenticatedUserID(ctx)
+	if err != nil {
+		return nil, NotAuthenticatedError{}
 	}
 
-	return nil, NotAuthenticatedError{}
+	u, err := c.orm.User.Query().
+		Where(user.ID(userID)).
+		Only(ctx.Request().Context())
+	if err != nil {
+		return nil, err
+	}
+
+	sess, err := session.Get(ctx, authSessionName)
+	if err != nil {
+		return nil, err
+	}
+	fingerprint, _ := sess.Values[authSessionKeyFingerprint].(string)
+	if !hmac.Equal([]byte(fingerprint), []byte(c.passwordFingerprint(u))) {
+		return nil, NotAuthenticatedError{}
+	}
+
+	return u, nil
 }
 
 // CheckPassword check if a given password matches a given hash

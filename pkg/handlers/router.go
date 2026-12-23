@@ -7,6 +7,7 @@ import (
 	"github.com/gorilla/sessions"
 	"github.com/labstack/echo/v4"
 	echomw "github.com/labstack/echo/v4/middleware"
+	"reak/base/config"
 	"reak/base/pkg/context"
 	"reak/base/pkg/middleware"
 	"reak/base/pkg/services"
@@ -48,9 +49,16 @@ func BuildRouter(c *services.Container) error {
 	// Non-static file route group.
 	g := c.Web.Group("")
 
+	// Require HTTPS for all cookies unless running locally over plain HTTP, where not all clients would send them.
+	env := c.Config.App.Environment
+	secureCookies := (env != config.EnvLocal && env != config.EnvTest) ||
+		c.Config.HTTP.TLS.Enabled ||
+		strings.HasPrefix(c.Config.App.Host, "https://")
+
 	// Create a cookie store for session data.
 	cookieStore := sessions.NewCookieStore([]byte(c.Config.App.EncryptionKey))
 	cookieStore.Options.HttpOnly = true
+	cookieStore.Options.Secure = secureCookies
 	cookieStore.Options.SameSite = http.SameSiteStrictMode
 
 	g.Use(
@@ -72,6 +80,7 @@ func BuildRouter(c *services.Container) error {
 		echomw.CSRFWithConfig(echomw.CSRFConfig{
 			TokenLookup:    "form:csrf",
 			CookieHTTPOnly: true,
+			CookieSecure:   secureCookies,
 			CookieSameSite: http.SameSiteStrictMode,
 			ContextKey:     context.CSRFKey,
 		}),

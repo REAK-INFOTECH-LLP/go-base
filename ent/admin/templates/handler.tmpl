@@ -7,6 +7,7 @@
     package admin
 
     import (
+        "errors"
         "fmt"
         "net/url"
         "strconv"
@@ -35,10 +36,10 @@
         }
     }
 
-    func (h *Handler) Create(ctx echo.Context, entityType string) error {
-        switch entityType {
+    func (h *Handler) Create(ctx echo.Context, entityType EntityType) error {
+        switch entityType.(type) {
         {{- range $n := $.Nodes }}
-        case "{{ $n.Name }}":
+        case *{{ $n.Name }}:
             return h.{{ $n.Name }}Create(ctx)
         {{- end }}
         default:
@@ -46,10 +47,10 @@
         }
     }
 
-    func (h *Handler) Get(ctx echo.Context, entityType string, id int) (url.Values, error) {
-        switch entityType {
+    func (h *Handler) Get(ctx echo.Context, entityType EntityType, id int) (url.Values, error) {
+        switch entityType.(type) {
         {{- range $n := $.Nodes }}
-        case "{{ $n.Name }}":
+        case *{{ $n.Name }}:
             return h.{{ $n.Name }}Get(ctx, id)
         {{- end }}
         default:
@@ -57,10 +58,10 @@
         }
     }
 
-    func (h *Handler) Delete(ctx echo.Context, entityType string, id int) error {
-        switch entityType {
+    func (h *Handler) Delete(ctx echo.Context, entityType EntityType, id int) error {
+        switch entityType.(type) {
         {{- range $n := $.Nodes }}
-        case "{{ $n.Name }}":
+        case *{{ $n.Name }}:
             return h.{{ $n.Name }}Delete(ctx, id)
         {{- end }}
         default:
@@ -68,10 +69,10 @@
         }
     }
 
-    func (h *Handler) Update(ctx echo.Context, entityType string, id int) error {
-        switch entityType {
+    func (h *Handler) Update(ctx echo.Context, entityType EntityType, id int) error {
+        switch entityType.(type) {
         {{- range $n := $.Nodes }}
-        case "{{ $n.Name }}":
+        case *{{ $n.Name }}:
             return h.{{ $n.Name }}Update(ctx, id)
         {{- end }}
         default:
@@ -79,10 +80,10 @@
         }
     }
 
-    func (h *Handler) List(ctx echo.Context, entityType string) (*EntityList, error) {
-        switch entityType {
+    func (h *Handler) List(ctx echo.Context, entityType EntityType) (*EntityList, error) {
+        switch entityType.(type) {
         {{- range $n := $.Nodes }}
-        case "{{ $n.Name }}":
+        case *{{ $n.Name }}:
             return h.{{ $n.Name }}List(ctx)
         {{- end }}
         default:
@@ -100,11 +101,11 @@
             op := h.client.{{ $n.Name }}.Create()
             {{- range $f := $n.Fields }}
                 {{- if (fieldIsPointer $f) }}
-                    if payload.{{ fieldName $f.Name }} != nil {
-                        op.Set{{ fieldName $f.Name }}(*payload.{{ fieldName $f.Name }})
+                    if payload.{{ pascal $f.Name }} != nil {
+                        op.Set{{ pascal $f.Name }}(*payload.{{ pascal $f.Name }})
                     }
                 {{- else }}
-                    op.Set{{ fieldName $f.Name }}(payload.{{ fieldName $f.Name }})
+                    op.Set{{ pascal $f.Name }}(payload.{{ pascal $f.Name }})
                 {{- end }}
             {{- end }}
             _, err := op.Save(ctx.Request().Context())
@@ -126,26 +127,26 @@
             {{- range $f := $n.Fields }}
                 {{- if not $f.Immutable }}
                     {{- if $f.Sensitive }}
-                        if payload.{{ fieldName $f.Name }} != nil {
-                            op.Set{{ fieldName $f.Name }}(*payload.{{ fieldName $f.Name }})
+                        if payload.{{ pascal $f.Name }} != nil {
+                            op.Set{{ pascal $f.Name }}(*payload.{{ pascal $f.Name }})
                         }
                     {{- else if $f.Nillable }}
-                        op.SetNillable{{ fieldName $f.Name }}(payload.{{ fieldName $f.Name }})
+                        op.SetNillable{{ pascal $f.Name }}(payload.{{ pascal $f.Name }})
                     {{- else if $f.Optional }}
-                        if payload.{{ fieldName $f.Name }} == nil {
-                            op.Clear{{ fieldName $f.Name }}()
+                        if payload.{{ pascal $f.Name }} == nil {
+                            op.Clear{{ pascal $f.Name }}()
                         } else {
-                            op.Set{{ fieldName $f.Name }}(*payload.{{ fieldName $f.Name }})
+                            op.Set{{ pascal $f.Name }}(*payload.{{ pascal $f.Name }})
                         }
                     {{- else if (fieldIsPointer $f) }}
-                        if payload.{{ fieldName $f.Name }} == nil {
+                        if payload.{{ pascal $f.Name }} == nil {
                             var empty {{ $f.Type }}
-                            op.Set{{ fieldName $f.Name }}(empty)
+                            op.Set{{ pascal $f.Name }}(empty)
                         } else {
-                            op.Set{{ fieldName $f.Name }}(*payload.{{ fieldName $f.Name }})
+                            op.Set{{ pascal $f.Name }}(*payload.{{ pascal $f.Name }})
                         }
                     {{- else }}
-                        op.Set{{ fieldName $f.Name }}(payload.{{ fieldName $f.Name }})
+                        op.Set{{ pascal $f.Name }}(payload.{{ pascal $f.Name }})
                     {{- end }}
                 {{- end }}
             {{- end }}
@@ -184,18 +185,19 @@
                 HasNextPage: len(res) > h.Config.ItemsPerPage,
             }
 
-            for i := 0; i <= len(res)-1; i++ {
+            // An extra entity is queried only to determine if there is another page.
+            for i := 0; i < min(len(res), h.Config.ItemsPerPage); i++ {
                 list.Entities = append(list.Entities, EntityValues{
                     ID: res[i].ID,
                     Values: []string{
                     {{- range $f := $n.Fields }}
                         {{- if not $f.Sensitive }}
                             {{- if eq $f.Type.String "string" }}
-                                res[i].{{ fieldName $f.Name }},
+                                res[i].{{ pascal $f.Name }},
                             {{- else if eq $f.Type.String "time.Time" }}
-                                res[i].{{ fieldName $f.Name }}.Format(h.Config.TimeFormat),
+                                res[i].{{ pascal $f.Name }}.Format(h.Config.TimeFormat),
                             {{- else }}
-                                fmt.Sprint(res[i].{{ fieldName $f.Name }}),
+                                fmt.Sprint(res[i].{{ pascal $f.Name }}),
                             {{- end }}
                         {{- end }}
                     {{- end }}
@@ -212,15 +214,21 @@
                 return nil, err
             }
 
+            // This is here to bypass a compilation error that the entity variable will be unused
+            // if there are no editable fields present.
+            if entity == nil {
+                return nil, errors.New("failed to load entity")
+            }
+
             v := url.Values{}
             {{- range $f := $n.Fields }}
                 {{- if and (not $f.Sensitive) (not $f.Immutable) }}
                     {{- if eq $f.Type.String "string" }}
-                        v.Set("{{ $f.Name }}", entity.{{ fieldName $f.Name }})
+                        v.Set("{{ $f.Name }}", entity.{{ pascal $f.Name }})
                     {{- else if eq $f.Type.String "time.Time" }}
-                        v.Set("{{ $f.Name }}", entity.{{ fieldName $f.Name }}.Format(dateTimeFormat))
+                        v.Set("{{ $f.Name }}", entity.{{ pascal $f.Name }}.Format(dateTimeFormat))
                     {{- else }}
-                        v.Set("{{ $f.Name }}", fmt.Sprint(entity.{{ fieldName $f.Name }}))
+                        v.Set("{{ $f.Name }}", fmt.Sprint(entity.{{ pascal $f.Name }}))
                     {{- end }}
                 {{- end }}
             {{- end }}
@@ -238,6 +246,12 @@
     }
 
     func (h *Handler) bind(ctx echo.Context, entity any) error {
+        // Ensure the form has been parsed since the pre-processing below is skipped otherwise, which would cause
+        // blank sensitive fields (ie, passwords) to overwrite the existing values.
+        if _, err := ctx.FormParams(); err != nil {
+            return err
+        }
+
         // Echo requires some pre-processing of form values to avoid problems.
         for k, v := range ctx.Request().Form {
             // Remove empty field values so Echo's bind does not fail when trying to parse things like

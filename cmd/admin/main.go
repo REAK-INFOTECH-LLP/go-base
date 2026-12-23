@@ -30,7 +30,7 @@ func main() {
 	}
 
 	// Generate a password.
-	pw, err := c.Auth.RandomToken(10)
+	pw, err := c.Auth.RandomToken(24)
 	if err != nil {
 		invalid("failed to generate a random password")
 	}

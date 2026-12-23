@@ -6,14 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reak/base/ent/passwordtoken"
+	"reak/base/ent/user"
 	"reflect"
 	"sync"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"reak/base/ent/passwordtoken"
-	"reak/base/ent/user"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -71,14 +71,14 @@ var (
 )
 
 // checkColumn checks if the column exists in the given table.
-func checkColumn(table, column string) error {
+func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			passwordtoken.Table: passwordtoken.ValidColumn,
 			user.Table:          user.ValidColumn,
 		})
 	})
-	return columnCheck(table, column)
+	return columnCheck(t, c)
 }
 
 // Asc applies the given fields in ASC order.

@@ -3,11 +3,10 @@
 package runtime
 
 import (
-	"time"
-
 	"reak/base/ent/passwordtoken"
 	"reak/base/ent/schema"
 	"reak/base/ent/user"
+	"time"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -71,6 +70,6 @@ func init() {
 }
 
 const (
-	Version = "v0.14.4"                                         // Version of ent codegen.
-	Sum     = "h1:/DhDraSLXIkBhyiVoJeSshr4ZYi7femzhj6/TckzZuI=" // Sum of ent codegen.
+	Version = "v0.14.6"                                         // Version of ent codegen.
+	Sum     = "h1:/f2696BpwuWAEEG6PVGWflg6+Inrpq4pRWuNlWz/Skk=" // Sum of ent codegen.
 )

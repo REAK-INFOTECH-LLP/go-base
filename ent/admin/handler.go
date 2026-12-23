@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -30,55 +31,55 @@ func NewHandler(client *ent.Client, cfg HandlerConfig) *Handler {
 	}
 }
 
-func (h *Handler) Create(ctx echo.Context, entityType string) error {
-	switch entityType {
-	case "PasswordToken":
+func (h *Handler) Create(ctx echo.Context, entityType EntityType) error {
+	switch entityType.(type) {
+	case *PasswordToken:
 		return h.PasswordTokenCreate(ctx)
-	case "User":
+	case *User:
 		return h.UserCreate(ctx)
 	default:
 		return fmt.Errorf("unsupported entity type: %s", entityType)
 	}
 }
 
-func (h *Handler) Get(ctx echo.Context, entityType string, id int) (url.Values, error) {
-	switch entityType {
-	case "PasswordToken":
+func (h *Handler) Get(ctx echo.Context, entityType EntityType, id int) (url.Values, error) {
+	switch entityType.(type) {
+	case *PasswordToken:
 		return h.PasswordTokenGet(ctx, id)
-	case "User":
+	case *User:
 		return h.UserGet(ctx, id)
 	default:
 		return nil, fmt.Errorf("unsupported entity type: %s", entityType)
 	}
 }
 
-func (h *Handler) Delete(ctx echo.Context, entityType string, id int) error {
-	switch entityType {
-	case "PasswordToken":
+func (h *Handler) Delete(ctx echo.Context, entityType EntityType, id int) error {
+	switch entityType.(type) {
+	case *PasswordToken:
 		return h.PasswordTokenDelete(ctx, id)
-	case "User":
+	case *User:
 		return h.UserDelete(ctx, id)
 	default:
 		return fmt.Errorf("unsupported entity type: %s", entityType)
 	}
 }
 
-func (h *Handler) Update(ctx echo.Context, entityType string, id int) error {
-	switch entityType {
-	case "PasswordToken":
+func (h *Handler) Update(ctx echo.Context, entityType EntityType, id int) error {
+	switch entityType.(type) {
+	case *PasswordToken:
 		return h.PasswordTokenUpdate(ctx, id)
-	case "User":
+	case *User:
 		return h.UserUpdate(ctx, id)
 	default:
 		return fmt.Errorf("unsupported entity type: %s", entityType)
 	}
 }
 
-func (h *Handler) List(ctx echo.Context, entityType string) (*EntityList, error) {
-	switch entityType {
-	case "PasswordToken":
+func (h *Handler) List(ctx echo.Context, entityType EntityType) (*EntityList, error) {
+	switch entityType.(type) {
+	case *PasswordToken:
 		return h.PasswordTokenList(ctx)
-	case "User":
+	case *User:
 		return h.UserList(ctx)
 	default:
 		return nil, fmt.Errorf("unsupported entity type: %s", entityType)
@@ -157,7 +158,8 @@ func (h *Handler) PasswordTokenList(ctx echo.Context) (*EntityList, error) {
 		HasNextPage: len(res) > h.Config.ItemsPerPage,
 	}
 
-	for i := 0; i <= len(res)-1; i++ {
+	// An extra entity is queried only to determine if there is another page.
+	for i := 0; i < min(len(res), h.Config.ItemsPerPage); i++ {
 		list.Entities = append(list.Entities, EntityValues{
 			ID: res[i].ID,
 			Values: []string{
@@ -174,6 +176,12 @@ func (h *Handler) PasswordTokenGet(ctx echo.Context, id int) (url.Values, error)
 	entity, err := h.client.PasswordToken.Get(ctx.Request().Context(), id)
 	if err != nil {
 		return nil, err
+	}
+
+	// This is here to bypass a compilation error that the entity variable will be unused
+	// if there are no editable fields present.
+	if entity == nil {
+		return nil, errors.New("failed to load entity")
 	}
 
 	v := url.Values{}
@@ -257,7 +265,8 @@ func (h *Handler) UserList(ctx echo.Context) (*EntityList, error) {
 		HasNextPage: len(res) > h.Config.ItemsPerPage,
 	}
 
-	for i := 0; i <= len(res)-1; i++ {
+	// An extra entity is queried only to determine if there is another page.
+	for i := 0; i < min(len(res), h.Config.ItemsPerPage); i++ {
 		list.Entities = append(list.Entities, EntityValues{
 			ID: res[i].ID,
 			Values: []string{
@@ -279,6 +288,12 @@ func (h *Handler) UserGet(ctx echo.Context, id int) (url.Values, error) {
 		return nil, err
 	}
 
+	// This is here to bypass a compilation error that the entity variable will be unused
+	// if there are no editable fields present.
+	if entity == nil {
+		return nil, errors.New("failed to load entity")
+	}
+
 	v := url.Values{}
 	v.Set("name", entity.Name)
 	v.Set("email", entity.Email)
@@ -297,6 +312,12 @@ func (h *Handler) getPageAndOffset(ctx echo.Context) (int, int) {
 }
 
 func (h *Handler) bind(ctx echo.Context, entity any) error {
+	// Ensure the form has been parsed since the pre-processing below is skipped otherwise, which would cause
+	// blank sensitive fields (ie, passwords) to overwrite the existing values.
+	if _, err := ctx.FormParams(); err != nil {
+		return err
+	}
+
 	// Echo requires some pre-processing of form values to avoid problems.
 	for k, v := range ctx.Request().Form {
 		// Remove empty field values so Echo's bind does not fail when trying to parse things like
