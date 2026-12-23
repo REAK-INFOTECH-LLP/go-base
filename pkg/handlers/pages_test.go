@@ -11,7 +11,7 @@ import (
 
 // Simple example of how to test routes and their markup using the test HTTP server spun up within
 // this test package
-func TestPages__About(t *testing.T) {
+func TestPages__Home(t *testing.T) {
 	doc := request(t).
 		setRoute(routenames.Home).
 		get().
@@ -21,5 +21,5 @@ func TestPages__About(t *testing.T) {
 	// Goquery is an excellent package to use for testing HTML markup
 	h1 := doc.Find("h1")
 	assert.Len(t, h1.Nodes, 1)
-	assert.Equal(t, "Home", h1.Text())
+	assert.Equal(t, "Home (Not Logged In)", h1.Text())
 }

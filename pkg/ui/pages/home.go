@@ -18,7 +18,7 @@ func Home(ctx echo.Context) error {
 		title = "Home (Logged In)"
 	}
 	r.Title = title
-	r.Metatags.Description = "Learn a little about what's included in Pagoda."
+	r.Metatags.Description = "Learn a little about what's included."
 
 	// The tabs are static, so we can render and cache them.
 	tabs := cache.SetIfNotExists("pages.about.Tabs", func() Node {

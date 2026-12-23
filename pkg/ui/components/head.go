@@ -10,9 +10,22 @@ import (
 
 func JS() Node {
 	return Group{
-		Script(Src("https://unpkg.com/htmx.org@2.0.0/dist/htmx.min.js"), Defer()),
-		Script(Src("https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"), Defer()),
+		cdnScript(
+			"https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js",
+			"sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg",
+		),
+		cdnScript(
+			"https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js",
+			"sha384-xIMl+lkjsDN8G/RIDBscY4bn6EwDgUiYfxXAt02gtaARqjJCvekwd9j1fMnY6n5x",
+		),
 	}
+}
+
+// cdnScript loads a script from a CDN, which the browser will refuse to execute if the content does not match the hash.
+// Always use an exact version, and update the hash whenever the version changes:
+// curl -s <url> | openssl dgst -sha384 -binary | base64
+func cdnScript(url, integrity string) Node {
+	return Script(Src(url), Integrity(integrity), CrossOrigin("anonymous"), Defer())
 }
 
 func CSS() Node {

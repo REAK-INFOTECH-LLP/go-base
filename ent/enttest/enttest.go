@@ -9,8 +9,9 @@ import (
 	// required by schema hooks.
 	_ "reak/base/ent/runtime"
 
-	"entgo.io/ent/dialect/sql/schema"
 	"reak/base/ent/migrate"
+
+	"entgo.io/ent/dialect/sql/schema"
 )
 
 type (

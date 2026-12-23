@@ -24,7 +24,7 @@ type Redirect struct {
 func New(ctx echo.Context) *Redirect {
 	return &Redirect{
 		ctx:    ctx,
-		status: http.StatusTemporaryRedirect,
+		status: http.StatusSeeOther,
 	}
 }
 
@@ -41,7 +41,8 @@ func (r *Redirect) Params(params ...any) *Redirect {
 	return r
 }
 
-// StatusCode sets the HTTP status code which defaults to http.StatusTemporaryRedirect.
+// StatusCode sets the HTTP status code which defaults to http.StatusSeeOther, so that redirecting after a form
+// submission results in a GET request rather than the form being submitted again to the destination.
 // Does not apply to HTMX redirects.
 func (r *Redirect) StatusCode(code int) *Redirect {
 	r.status = code

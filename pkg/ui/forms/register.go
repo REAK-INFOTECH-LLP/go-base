@@ -14,7 +14,7 @@ import (
 type Register struct {
 	Name            string `form:"name" validate:"required"`
 	Email           string `form:"email" validate:"required,email"`
-	Password        string `form:"password" validate:"required"`
+	Password        string `form:"password" validate:"required,password"`
 	ConfirmPassword string `form:"password-confirm" validate:"required,eqfield=Password"`
 	form.Submission
 }

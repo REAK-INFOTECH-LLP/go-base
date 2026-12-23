@@ -3,6 +3,7 @@ package middleware
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -43,10 +44,18 @@ func LogRequest() echo.MiddlewareFunc {
 			}
 			stop := time.Now()
 
+			// Tokens in the URL (ie, password reset) are credentials so they must not be logged.
+			redact := func(s string) string {
+				if token := ctx.Param("token"); token != "" {
+					return strings.ReplaceAll(s, token, "[redacted]")
+				}
+				return s
+			}
+
 			sub := log.Ctx(ctx).With(
 				"ip", ctx.RealIP(),
 				"host", req.Host,
-				"referer", req.Referer(),
+				"referer", redact(req.Referer()),
 				"status", res.Status,
 				"bytes_in", func() string {
 					cl := req.Header.Get(echo.HeaderContentLength)
@@ -59,7 +68,7 @@ func LogRequest() echo.MiddlewareFunc {
 				"latency", stop.Sub(start).String(),
 			)
 
-			msg := fmt.Sprintf("%s %s", req.Method, req.URL.RequestURI())
+			msg := fmt.Sprintf("%s %s", req.Method, redact(req.URL.RequestURI()))
 
 			if res.Status >= 500 {
 				sub.Error(msg)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"reak/base/pkg/handlers"
 	"reak/base/pkg/log"
@@ -53,15 +54,14 @@ func main() {
 			}
 		}
 
-		if err := c.Web.StartServer(&srv); errors.Is(err, http.ErrServerClosed) {
-			fatal("shutting down the server", err)
+		if err := c.Web.StartServer(&srv); !errors.Is(err, http.ErrServerClosed) {
+			fatal("failed to run the server", err)
 		}
 	}()
 
 	// Wait for interrupt signal to gracefully shut down the web server and task runner.
 	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt)
-	signal.Notify(quit, os.Kill)
+	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
 }
 
